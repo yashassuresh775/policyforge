@@ -96,8 +96,11 @@ policyforge/
 ├── docs/
 │   └── ARCHITECTURE.md    # full system architecture (Mermaid diagrams)
 ├── presentation/
-│   ├── build_deck.py      # regenerates PowerPoint
-│   └── PolicyForge_Hackathon.pptx
+│   ├── build_deck.py              # regenerates PowerPoint + PNG
+│   ├── architecture_diagram.py    # one-page architecture PNG
+│   ├── architecture_one_page.png
+│   ├── SPEAKER_NOTES.md           # full presenter script
+│   └── PolicyForge_Hackathon.pptx # includes embedded speaker notes
 ├── requirements.txt
 ├── src/policyforge/       # the library
 │   ├── schema.py  engine.py  codegen.py  converter.py  library.py
@@ -107,9 +110,11 @@ policyforge/
 
 ### Regenerate the hackathon deck
 ```bash
-pip install python-pptx
+pip install python-pptx matplotlib
 python3 presentation/build_deck.py
 ```
+
+View speaker notes in PowerPoint: **View → Notes** or read `presentation/SPEAKER_NOTES.md`.
 
 ## Scope & honesty
 This is a proof of concept. The example code pairs and thresholds are
