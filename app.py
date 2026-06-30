@@ -28,6 +28,7 @@ from src.policyforge import (
     trace_html, trace_lines,
     diff_rules, diff_policy_text, diff_html,
     generate_audit_pdf, generate_diff_pdf, pdf_available,
+    retrieve_similar_policies, build_rule,
 )
 
 st.set_page_config(
@@ -130,6 +131,7 @@ with st.sidebar:
         "Navigate",
         [
             "🏠 Policy Studio",
+            "🧠 RAG + LLM Builder",
             "🧪 Claim Sandbox",
             "📊 Coverage Board",
             "📋 Policy Diff",
@@ -146,7 +148,8 @@ with st.sidebar:
         "- Full coverage matrix\n"
         "- Audit-ready rule pack export\n"
         "- Policy version diff + impact\n"
-        "- One-click PDF audit report"
+        "- One-click PDF audit report\n"
+        "- RAG-grounded LLM rule builder"
     )
 
 force_demo = mode.startswith("Demo")
@@ -253,6 +256,103 @@ if page == "🏠 Policy Studio":
             st.markdown(f"**{claim['claim_id']}**")
             st.caption(codes)
             st.markdown(_badge(r.action, r.violated), unsafe_allow_html=True)
+
+elif page == "🧠 RAG + LLM Builder":
+    st.header("RAG + LLM Rule Builder")
+    st.caption(
+        "Retrieve similar library policies to ground the LLM, then draft → lint → refine."
+    )
+
+    _RAG_SAMPLES = {
+        "MUE — office visit units (99213)": (
+            "CUSTOM_MUE_99213",
+            "CPT 99213 is reported once per date of service per provider. "
+            "Billing more than 1 unit on a single date exceeds the MUE and should be flagged.",
+        ),
+        "PTP — chest X-ray (71046/71047)": (
+            "CUSTOM_PTP_71046",
+            "CPT 71046 must not be billed with CPT 71047 on the same date unless modifier 59 "
+            "is on the component code. Otherwise deny the component.",
+        ),
+        "Frequency — wellness visit (G0438)": (
+            "CUSTOM_FREQ_G0438",
+            "HCPCS G0438 is covered once every 365 days. Claims within 365 days of a prior "
+            "G0438 should be denied.",
+        ),
+    }
+
+    col_in, col_out = st.columns([1, 1])
+
+    with col_in:
+        sample = st.selectbox("Load sample policy", ["(custom)"] + list(_RAG_SAMPLES.keys()))
+        if sample == "(custom)":
+            rid = st.text_input("Rule ID", value="CUSTOM_RAG_001")
+            ptext = st.text_area("Policy prose", height=180)
+        else:
+            rid, ptext = _RAG_SAMPLES[sample]
+            st.text_input("Rule ID", value=rid, disabled=True)
+            st.text_area("Policy prose", value=ptext, height=180, disabled=True)
+
+        top_k = st.slider("Retrieve top-K similar policies", 1, 4, 3)
+        auto_refine = st.checkbox("Auto-refine with LLM if lint errors", value=True)
+        demo_only = st.checkbox("Demo mode (RAG retrieve + nearest cached rule)", value=force_demo)
+
+        if st.button("Build rule", type="primary", disabled=not ptext.strip()):
+            with st.spinner("Retrieving context and building rule..."):
+                try:
+                    result = build_rule(
+                        rid, ptext,
+                        top_k=top_k,
+                        auto_refine=auto_refine,
+                        force_demo=demo_only or force_demo,
+                    )
+                    st.session_state["build_result"] = result
+                except Exception as exc:
+                    st.error(str(exc))
+
+        if ptext.strip():
+            preview = retrieve_similar_policies(ptext, top_k=top_k)
+            st.subheader("Retrieved context (preview)")
+            for hit in preview.hits:
+                with st.expander(f"{hit.policy_id} — score {hit.score:.1f}"):
+                    st.caption(f"Type: {hit.rule_type_hint} · Codes: {', '.join(hit.matched_codes) or '—'}")
+                    st.write(hit.prose_excerpt[:300] + "...")
+
+    with col_out:
+        result = st.session_state.get("build_result")
+        if not result:
+            st.info("Build a rule to see the pipeline output.")
+        else:
+            st.subheader("Build pipeline")
+            for step in result.steps:
+                st.success(f"**{step.name}** — {step.detail}")
+
+            st.caption(f"Mode: `{result.mode}`" + (" · refined" if result.refined else ""))
+            rule = result.rule
+
+            t1, t2, t3 = st.tabs(["Rule JSON", "Python", "Lint"])
+            with t1:
+                st.json(rule.to_dict())
+            with t2:
+                st.code(generate_python(rule), language="python")
+            with t3:
+                st.caption(lint_summary(result.lint_issues))
+                for issue in result.lint_issues:
+                    if issue.level == "error":
+                        st.error(f"{issue.code}: {issue.message}")
+                    elif issue.level == "warn":
+                        st.warning(f"{issue.code}: {issue.message}")
+                    else:
+                        st.info(f"{issue.code}: {issue.message}")
+
+            with st.expander("RAG context sent to LLM"):
+                st.code(result.retrieval.context_block(), language="text")
+
+            st.download_button(
+                "Download build report JSON",
+                json.dumps(result.to_dict(), indent=2),
+                file_name=f"{rule.rule_id}_build_report.json",
+            )
 
 elif page == "🧪 Claim Sandbox":
     st.header("Claim Sandbox")

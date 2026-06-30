@@ -73,11 +73,14 @@ python3 -m streamlit run app.py
 | **Custom policy (LLM)** | Paste arbitrary policy prose and convert live |
 | **Policy version diff** | Compare rule revisions with logic diff and claim impact analysis |
 | **One-click PDF audit** | Download full audit or diff report for compliance archives |
+| **RAG + LLM builder** | Retrieve similar policies to ground Sonnet; draft → lint → refine |
 
 ## How it works
 | Module | Role |
 |---|---|
 | `converter.py` | Policy text → structured `Rule` (LLM, with cached fallback) |
+| `rag.py` | Retrieve similar library policies to ground LLM conversion |
+| `builder.py` | Multi-step pipeline: RAG → draft → lint → LLM refine |
 | `schema.py` | The declarative rule + condition grammar |
 | `engine.py` | Safe executor — walks the condition tree, no `eval` of policy logic |
 | `codegen.py` | Renders the same rule as standalone, reviewable Python |

@@ -126,7 +126,7 @@ def _parse_llm_json(text: str) -> Rule:
     return Rule.from_dict(json.loads(text))
 
 
-def _convert_with_bedrock(policy_text: str, source: str, rule_id: str) -> Rule:
+def _convert_with_bedrock_prompt(system: str, user_content: str) -> str:
     import boto3
 
     region = (
@@ -137,51 +137,66 @@ def _convert_with_bedrock(policy_text: str, source: str, rule_id: str) -> Rule:
     )
     model_id = os.environ.get("BEDROCK_MODEL_ID", DEFAULT_BEDROCK_MODEL)
     client = boto3.client("bedrock-runtime", region_name=region)
-    user_content = _user_prompt(policy_text, source, rule_id)
 
     try:
         response = client.converse(
             modelId=model_id,
-            system=[{"text": CONVERSION_SYSTEM_PROMPT}],
-            messages=[{
-                "role": "user",
-                "content": [{"text": user_content}],
-            }],
-            inferenceConfig={"maxTokens": 1024, "temperature": 0},
+            system=[{"text": system}],
+            messages=[{"role": "user", "content": [{"text": user_content}]}],
+            inferenceConfig={"maxTokens": 2048, "temperature": 0},
         )
-        text = response["output"]["message"]["content"][0]["text"]
-    except Exception as converse_err:
-        # Fallback for older boto3 / runtimes without converse()
+        return response["output"]["message"]["content"][0]["text"]
+    except Exception:
         body = json.dumps({
             "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": 1024,
+            "max_tokens": 2048,
             "temperature": 0,
-            "system": CONVERSION_SYSTEM_PROMPT,
+            "system": system,
             "messages": [{"role": "user", "content": user_content}],
         })
         response = client.invoke_model(modelId=model_id, body=body)
         payload = json.loads(response["body"].read())
-        text = payload["content"][0]["text"]
-
-    return _parse_llm_json(text)
+        return payload["content"][0]["text"]
 
 
-def _convert_with_anthropic(policy_text: str, source: str, rule_id: str) -> Rule:
+def _convert_with_anthropic_prompt(system: str, user_content: str) -> str:
     import anthropic
 
     model = os.environ.get("ANTHROPIC_MODEL", DEFAULT_ANTHROPIC_MODEL)
     client = anthropic.Anthropic()
     msg = client.messages.create(
         model=model,
-        max_tokens=1024,
+        max_tokens=2048,
         temperature=0,
-        system=CONVERSION_SYSTEM_PROMPT,
-        messages=[{
-            "role": "user",
-            "content": _user_prompt(policy_text, source, rule_id),
-        }],
+        system=system,
+        messages=[{"role": "user", "content": user_content}],
     )
-    text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+
+
+def _call_llm(system: str, user_content: str) -> str:
+    """Shared LLM entry point for converter and builder."""
+    provider = active_llm_provider()
+    if provider == "bedrock":
+        return _convert_with_bedrock_prompt(system, user_content)
+    if provider == "anthropic":
+        return _convert_with_anthropic_prompt(system, user_content)
+    raise RuntimeError("No LLM provider configured")
+
+
+def _convert_with_bedrock(policy_text: str, source: str, rule_id: str) -> Rule:
+    text = _convert_with_bedrock_prompt(
+        CONVERSION_SYSTEM_PROMPT,
+        _user_prompt(policy_text, source, rule_id),
+    )
+    return _parse_llm_json(text)
+
+
+def _convert_with_anthropic(policy_text: str, source: str, rule_id: str) -> Rule:
+    text = _convert_with_anthropic_prompt(
+        CONVERSION_SYSTEM_PROMPT,
+        _user_prompt(policy_text, source, rule_id),
+    )
     return _parse_llm_json(text)
 
 

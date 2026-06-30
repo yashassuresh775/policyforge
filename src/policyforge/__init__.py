@@ -16,6 +16,8 @@ from .audit import run_audit, AuditReport
 from .explain_ui import trace_html, trace_lines
 from .diff import diff_rules, diff_policy_text, diff_summary, diff_html, RuleDiff
 from .report import generate_audit_pdf, generate_diff_pdf, pdf_available
+from .rag import retrieve_similar_policies, RetrievalResult, RetrievalHit
+from .builder import build_rule, BuildResult, BuildStep
 
 __all__ = [
     "Rule", "Result", "EvalTrace", "ExplainResult",
@@ -27,6 +29,8 @@ __all__ = [
     "trace_html", "trace_lines",
     "diff_rules", "diff_policy_text", "diff_summary", "diff_html", "RuleDiff",
     "generate_audit_pdf", "generate_diff_pdf", "pdf_available",
+    "retrieve_similar_policies", "RetrievalResult", "RetrievalHit",
+    "build_rule", "BuildResult", "BuildStep",
     "POLICIES", "POLICY_BY_ID", "CACHED_RULES",
     "SAMPLE_CLAIMS", "CLAIM_HISTORY",
     "RULE_REVISIONS", "POLICY_TEXT_REVISIONS",
