@@ -17,7 +17,7 @@ from .converter import (
     active_llm_provider,
     _llm_available,
     _parse_llm_json,
-    _call_llm,
+    call_llm,
     CONVERSION_SYSTEM_PROMPT,
 )
 
@@ -105,7 +105,7 @@ def build_rule(
     ))
 
     if not force_demo and _llm_available():
-        draft = _call_llm(
+        draft = call_llm(
             CONVERSION_SYSTEM_PROMPT,
             _draft_prompt(policy_text, source, rule_id, retrieval),
         )
@@ -138,7 +138,7 @@ def build_rule(
 
     errors = [i for i in issues if i.level == "error"]
     if auto_refine and errors and _llm_available() and not force_demo:
-        fixed = _call_llm(REFINE_SYSTEM_PROMPT, _refine_prompt(rule, issues))
+        fixed = call_llm(REFINE_SYSTEM_PROMPT, _refine_prompt(rule, issues))
         rule = _parse_llm_json(fixed)
         issues = lint_rule(rule)
         refined = True

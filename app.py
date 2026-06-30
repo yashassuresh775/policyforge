@@ -28,8 +28,9 @@ from src.policyforge import (
     trace_html, trace_lines,
     diff_rules, diff_policy_text, diff_html,
     generate_audit_pdf, generate_diff_pdf, pdf_available,
-    retrieve_similar_policies, build_rule,
 )
+from src.policyforge.rag import retrieve_similar_policies
+from src.policyforge.builder import build_rule
 
 st.set_page_config(
     page_title="PolicyForge",

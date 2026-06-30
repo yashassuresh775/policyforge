@@ -17,7 +17,21 @@ from .explain_ui import trace_html, trace_lines
 from .diff import diff_rules, diff_policy_text, diff_summary, diff_html, RuleDiff
 from .report import generate_audit_pdf, generate_diff_pdf, pdf_available
 from .rag import retrieve_similar_policies, RetrievalResult, RetrievalHit
-from .builder import build_rule, BuildResult, BuildStep
+
+# Builder imported lazily — avoids breaking package init if optional deps fail
+def build_rule(*args, **kwargs):
+    from .builder import build_rule as _build_rule
+    return _build_rule(*args, **kwargs)
+
+
+def __getattr__(name: str):
+    if name == "BuildResult":
+        from .builder import BuildResult
+        return BuildResult
+    if name == "BuildStep":
+        from .builder import BuildStep
+        return BuildStep
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
     "Rule", "Result", "EvalTrace", "ExplainResult",

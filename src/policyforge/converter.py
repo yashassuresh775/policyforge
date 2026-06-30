@@ -174,7 +174,7 @@ def _convert_with_anthropic_prompt(system: str, user_content: str) -> str:
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
-def _call_llm(system: str, user_content: str) -> str:
+def call_llm(system: str, user_content: str) -> str:
     """Shared LLM entry point for converter and builder."""
     provider = active_llm_provider()
     if provider == "bedrock":
@@ -182,6 +182,10 @@ def _call_llm(system: str, user_content: str) -> str:
     if provider == "anthropic":
         return _convert_with_anthropic_prompt(system, user_content)
     raise RuntimeError("No LLM provider configured")
+
+
+# Private alias used internally
+_call_llm = call_llm
 
 
 def _convert_with_bedrock(policy_text: str, source: str, rule_id: str) -> Rule:
